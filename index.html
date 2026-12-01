@@ -32,6 +32,7 @@ button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 20px;border:0;bo
 button[disabled]{opacity:.35;cursor:default}
 #hint{margin:6px 12px 20px;font-size:14px;text-align:center}
 @media (prefers-reduced-motion:reduce){.book,.leaf{transition:none}}
+.ws{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}.c{border-radius:6px;transition:background .15s}.c.sel{background:rgba(196,143,12,.35)}.c.fd{background:#CFB991}.wl span.done{text-decoration:line-through;opacity:.45}
 </style></head><body>
 <div id="scene"><div class="book" id="book">
 <div class="leaf" id="b"><div class="face"><div class="p gd" style="justify-content:space-between"><div style="display:flex;flex-direction:column;gap:16px"><p class="k">Table trivia</p><h2 class="h" style="font-size:40px">Are you mission ready?</h2><hr class="rule" style="background:#111"/>
@@ -88,5 +89,31 @@ document.getElementById('c').addEventListener('click',function(){if(st===0)go(1)
 document.getElementById('a').addEventListener('click',function(){if(st===1)go(1)});
 document.addEventListener('keydown',function(e){if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
 window.addEventListener('resize',render);render();
+})();
+</script><script>
+(function(){
+var ws=document.querySelector('.ws');if(!ws)return;
+var cells=[].slice.call(ws.querySelectorAll('.c')),N=12;
+var spans=[].slice.call(document.querySelectorAll('.wl span'));
+var words=spans.map(function(s){return s.textContent.trim().toUpperCase()});
+var note=[].slice.call(document.querySelectorAll('p')).filter(function(p){return /Words run in any direction/.test(p.textContent)})[0];
+var NOTE='Touch and drag across a word to highlight it. Words run in any direction.';
+if(note)note.textContent=NOTE;
+var done={},count=0,start=-1,cur=[];
+function cellAt(x,y){var el=document.elementFromPoint(x,y);var c=el&&el.closest?el.closest('.c'):null;return c&&ws.contains(c)?cells.indexOf(c):-1;}
+function paint(){cells.forEach(function(c,i){c.classList.toggle('sel',cur.indexOf(i)>-1)});}
+function line(a,b){var r0=Math.floor(a/N),c0=a%N,r1=Math.floor(b/N),c1=b%N,dr=r1-r0,dc=c1-c0;
+if(!(dr===0||dc===0||Math.abs(dr)===Math.abs(dc)))return null;
+var n=Math.max(Math.abs(dr),Math.abs(dc))+1,sr=Math.sign(dr),sc=Math.sign(dc),o=[];
+for(var k=0;k<n;k++)o.push((r0+sr*k)*N+c0+sc*k);return o;}
+ws.addEventListener('pointerdown',function(e){var i=cellAt(e.clientX,e.clientY);if(i<0)return;e.preventDefault();start=i;cur=[i];paint();});
+ws.addEventListener('pointermove',function(e){if(start<0)return;var i=cellAt(e.clientX,e.clientY);if(i<0)return;var l=line(start,i);if(l){cur=l;paint();}});
+function end(){if(start<0)return;
+var w=cur.map(function(i){return cells[i].textContent}).join(''),r=w.split('').reverse().join('');
+var k=words.indexOf(w);if(k<0)k=words.indexOf(r);
+if(k>-1&&cur.length>1){cur.forEach(function(i){cells[i].classList.add('fd')});if(!done[k]){done[k]=1;count++;spans[k].classList.add('done');}
+if(note)note.textContent=count===words.length?'You found them all! Boiler Up!':count+' of '+words.length+' found. Keep going!';}
+start=-1;cur=[];paint();}
+document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
 })();
 </script></body></html>
