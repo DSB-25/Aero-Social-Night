@@ -33,6 +33,7 @@ button[disabled]{opacity:.35;cursor:default}
 #hint{margin:6px 12px 20px;font-size:14px;text-align:center}
 @media (prefers-reduced-motion:reduce){.book,.leaf{transition:none}}
 .ws{touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}.c{border-radius:6px;transition:background .15s}.c.sel{background:rgba(196,143,12,.35)}.c.fd{background:#CFB991}.wl span.done{text-decoration:line-through;opacity:.45}
+#pz{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;background:var(--bg);color:var(--fg);padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));overflow:auto;box-sizing:border-box}#pz.on{display:flex}#pz header{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}#pz h2{font:700 20px 'Space Grotesk',sans-serif;margin:0}#pg{display:grid;grid-template-columns:repeat(12,var(--cs));grid-auto-rows:var(--cs);background:#F4EFE3;color:#111;border-radius:12px;padding:8px;touch-action:none;user-select:none;-webkit-user-select:none;font:700 calc(var(--cs)*.55) 'Space Grotesk',sans-serif}#pg div{display:flex;align-items:center;justify-content:center;border-radius:8px;transition:background .12s}#pg div.sel{background:rgba(196,143,12,.4)}#pg div.fd{background:#CFB991}#pm{margin:12px 0 8px;min-height:44px;max-width:560px;text-align:center;font:600 15px Inter,sans-serif}#pw{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;max-width:560px;font:500 14px 'Space Grotesk',sans-serif;letter-spacing:.06em}#pw span.done{text-decoration:line-through;opacity:.45}
 </style></head><body>
 <div id="scene"><div class="book" id="book">
 <div class="leaf" id="b"><div class="face"><div class="p gd" style="justify-content:space-between"><div style="display:flex;flex-direction:column;gap:16px"><p class="k">Table trivia</p><h2 class="h" style="font-size:40px">Are you mission ready?</h2><hr class="rule" style="background:#111"/>
@@ -115,5 +116,40 @@ if(k>-1&&cur.length>1){cur.forEach(function(i){cells[i].classList.add('fd')});if
 if(note)note.textContent=count===words.length?'You found them all! Boiler Up!':count+' of '+words.length+' found. Keep going!';}
 start=-1;cur=[];paint();}
 document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+})();
+</script><script>
+(function(){
+var ws=document.querySelector('.ws');if(!ws)return;
+var src=[].slice.call(ws.querySelectorAll('.c')),N=12,wl=[].slice.call(document.querySelectorAll('.wl span'));
+var words=wl.map(function(s){return s.textContent.trim().toUpperCase()});
+var note=[].slice.call(document.querySelectorAll('p')).filter(function(p){return /highlight it/.test(p.textContent)})[0];
+if(note)note.textContent='Tap the puzzle to play it full screen. Words run in any direction.';
+var pz=document.createElement('div');pz.id='pz';pz.setAttribute('role','dialog');pz.setAttribute('aria-label','Word search');
+pz.innerHTML='<header><h2>Aero word search</h2><button type="button" id="pzx">Done</button></header><div id="pg"></div><p id="pm"></p><div id="pw"></div>';
+document.body.appendChild(pz);
+var pg=document.getElementById('pg'),pm=document.getElementById('pm'),pw=document.getElementById('pw');
+var cells=src.map(function(c){var d=document.createElement('div');d.textContent=c.textContent;pg.appendChild(d);return d;});
+var chips=words.map(function(w){var s=document.createElement('span');s.textContent=w;pw.appendChild(s);return s;});
+var done={},count=0,drag=-1,anchor=-1,cur=[],miss=false;
+function size(){var s=Math.min(innerWidth-40,innerHeight-300,560);pz.style.setProperty('--cs',Math.max(22,Math.floor(s/12))+'px');}
+function msg(){pm.textContent=count===words.length?'You found them all! Boiler Up!':miss?'Not a word on the list. Try again.':anchor>-1?'Now tap the last letter of the word.':count+' of '+words.length+' found. Tap the first letter, then the last letter. Or drag across a word.';miss=false;}
+function paint(){cells.forEach(function(c,i){c.classList.toggle('sel',cur.indexOf(i)>-1)});}
+function cellAt(x,y){return cells.indexOf(document.elementFromPoint(x,y));}
+function line(a,b){var r0=Math.floor(a/N),c0=a%N,r1=Math.floor(b/N),c1=b%N,dr=r1-r0,dc=c1-c0;if(!(dr===0||dc===0||Math.abs(dr)===Math.abs(dc)))return null;var n=Math.max(Math.abs(dr),Math.abs(dc))+1,sr=Math.sign(dr),sc=Math.sign(dc),o=[];for(var k=0;k<n;k++)o.push((r0+sr*k)*N+c0+sc*k);return o;}
+function check(l){var w=l.map(function(i){return cells[i].textContent}).join(''),r=w.split('').reverse().join('');var k=words.indexOf(w);if(k<0)k=words.indexOf(r);
+if(k>-1){l.forEach(function(i){cells[i].classList.add('fd');src[i].classList.add('fd')});if(!done[k]){done[k]=1;count++;chips[k].classList.add('done');wl[k].classList.add('done');if(navigator.vibrate)navigator.vibrate(25);}return true;}miss=true;return false;}
+pg.addEventListener('pointerdown',function(e){var i=cellAt(e.clientX,e.clientY);if(i<0)return;e.preventDefault();
+if(anchor>-1&&i!==anchor){var l=line(anchor,i);drag=-1;if(l){check(l);anchor=-1;cur=[];}else{anchor=i;cur=[i];}paint();msg();return;}
+drag=i;cur=[i];paint();});
+pg.addEventListener('pointermove',function(e){if(drag<0)return;var i=cellAt(e.clientX,e.clientY);if(i<0)return;var l=line(drag,i);if(l){cur=l;paint();}});
+function up(){if(drag<0)return;if(cur.length>1){check(cur);anchor=-1;cur=[];}else{anchor=(anchor===drag)?-1:drag;cur=anchor>-1?[anchor]:[];}drag=-1;paint();msg();}
+document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+function open(){size();pz.classList.add('on');document.body.style.overflow='hidden';msg();}
+function close(){pz.classList.remove('on');document.body.style.overflow='';if(note)note.textContent=count===words.length?'You found them all! Boiler Up!':'Tap the puzzle to play it full screen. Words run in any direction.';}
+document.getElementById('pzx').onclick=close;
+document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+window.addEventListener('resize',size);
+ws.addEventListener('pointerdown',function(e){e.stopPropagation();e.preventDefault();open();},true);
+var b=document.createElement('button');b.type='button';b.id='play';b.textContent='Play word search';b.onclick=open;document.querySelector('.nav').appendChild(b);
 })();
 </script></body></html>
